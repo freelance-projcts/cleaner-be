@@ -1,0 +1,19 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Force npm to install devDependencies (typescript, prisma CLI, etc.) even
+  # if NODE_ENV=production is set anywhere in the build environment - npm's
+  # own default is to skip devDependencies when NODE_ENV is "production",
+  # which breaks this build. Next.js sets the real runtime NODE_ENV itself.
+  NPM_CONFIG_PRODUCTION = "false"
+
+  # Plain config values, not secrets - their short values legitimately appear
+  # throughout README/docs/.env.example, which trips Netlify's secret scanner
+  # as a false positive. Real secrets (JWT_SECRET, DATABASE_URL, etc.) stay
+  # scanned. See https://ntl.fyi/configure-secrets-scanning
+  SECRETS_SCAN_OMIT_KEYS = "NODE_ENV,JWT_EXPIRES_IN,SEED_SUPER_ADMIN_EMAIL"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ConfigValueType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+/// A system role (e.g. Super Admin, Admin, Staff User). What a role can see and
+/// call is decided entirely by its RolePermission rows - except isSuperAdmin
+/// roles, which implicitly hold every permission and can't be edited.
+model Role {
+  id           String   @id @default(cuid())
+  /// Stable identifier for code/frontends (e.g. SUPER_ADMIN). Immutable after creation.
+  code         String   @unique
+  name         String   @unique
+  description  String?
+  isSuperAdmin Boolean  @default(false)
+  /// Seeded roles - can't be deleted (their permissions can still be changed, except super admin).
+  isSystem     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+/// The permission catalog. Rows are synced from src/lib/permissions.ts by the
+/// seed script - endpoints check these keys, so new keys are added in code, not via the API.
+model Permission {
+  id          String   @id @default(cuid())
+  /// e.g. "employees.create"
+  key         String   @unique
+  module      String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  grantedAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  mobileNumber   String?
+  /// bcrypt hash - the plain-text password is never stored.
+  passwordHash   String
+  roleId         String
+  isActive       Boolean   @default(true)
+  /// Bumped on password change/reset and deactivation - invalidates every
+  /// session token issued before the bump.
+  sessionVersion Int       @default(0)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Branch {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  address       String
+  city          String
+  contactNumber String?
+  email         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  employees Employee[]
+
+  @@index([city])
+  @@map("branches")
+}
+
+model Employee {
+  id           String    @id @default(cuid())
+  epfNo        String    @unique
+  serviceNo    String    @unique
+  name         String
+  nic          String    @unique
+  appointDate  DateTime  @db.Date
+  address      String?
+  mobileNumber String?
+  gender       Gender
+  branchId     String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId])
+  @@index([name])
+  @@index([gender])
+  @@map("employees")
+}
+
+/// System-defined variables (key -> value) read by business logic at runtime,
+/// so behaviour can be tuned without a deploy. See src/lib/system-config.ts.
+model SystemConfig {
+  id          String          @id @default(cuid())
+  /// e.g. "MAX_SHIFT_HOURS". Immutable after creation - code refers to it by key.
+  key         String          @unique
+  displayName String
+  value       String
+  valueType   ConfigValueType @default(STRING)
+  description String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@map("system_configs")
+}

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cleaner_user
+      POSTGRES_PASSWORD: cleaner_password
+      POSTGRES_DB: cleaner_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - cleaner_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cleaner_user -d cleaner_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://cleaner_user:cleaner_password@db:5432/cleaner_db?schema=public
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      JWT_EXPIRES_IN: 4h
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+
+volumes:
+  cleaner_pgdata:

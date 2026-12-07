@@ -1,0 +1,1057 @@
+openapi: 3.0.3
+info:
+  title: Cleaner Management System API
+  version: "1.0.0"
+  description: >
+    REST API for the Cleaner Management System - system users with
+    configurable roles and permissions, employees, branches and system
+    configuration variables.
+
+
+    **Authorization model:** every endpoint (except login/logout/me/health)
+    requires a permission key such as `employees.create`. Roles hold sets of
+    permission keys, granted/revoked through `/roles/{id}/permissions`.
+    Super admin roles implicitly hold every permission. A missing permission
+    returns 403; no/invalid session returns 401. The required permission is
+    listed in each operation's description.
+servers:
+  - url: /api
+tags:
+  - name: Auth
+  - name: Profile
+  - name: Users
+  - name: Roles & Permissions
+  - name: Branches
+  - name: Employees
+  - name: System Configs
+  - name: Health
+
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: cleaner_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        The session token returned in the `token` field of POST /auth/login -
+        send it as `Authorization: Bearer <token>` for clients that can't rely
+        on cookies (curl, Postman, mobile). Either this or the session cookie
+        satisfies auth on every endpoint.
+
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      in: query
+      name: pageSize
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Search:
+      in: query
+      name: search
+      description: Case-insensitive text search (`q` is accepted as an alias).
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Not signed in, or the session was revoked
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The signed-in user's role lacks the required permission
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflicts with existing data (duplicate value, record still in use)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Ok:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok: { type: boolean, example: true }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+
+    PageMeta:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalPages: { type: integer }
+
+    PermissionKey:
+      type: string
+      enum:
+        - users.view
+        - users.create
+        - users.update
+        - users.delete
+        - roles.view
+        - roles.create
+        - roles.update
+        - roles.delete
+        - roles.assign_permissions
+        - employees.view
+        - employees.create
+        - employees.update
+        - employees.delete
+        - branches.view
+        - branches.create
+        - branches.update
+        - branches.delete
+        - system_configs.view
+        - system_configs.create
+        - system_configs.update
+        - system_configs.delete
+
+    RoleRef:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string, example: ADMIN }
+        name: { type: string, example: Admin }
+        isSuperAdmin: { type: boolean }
+
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        mobileNumber: { type: string, nullable: true }
+        isActive: { type: boolean }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        role: { $ref: "#/components/schemas/RoleRef" }
+
+    UserWithPermissions:
+      type: object
+      properties:
+        user:
+          allOf:
+            - $ref: "#/components/schemas/User"
+          nullable: true
+        permissions:
+          type: array
+          description: Effective permission keys - use the `*.view` keys to decide which menus/pages to show.
+          items: { $ref: "#/components/schemas/PermissionKey" }
+
+    Role:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string, example: SUPERVISOR }
+        name: { type: string, example: Supervisor }
+        description: { type: string, nullable: true }
+        isSuperAdmin: { type: boolean }
+        isSystem: { type: boolean, description: Seeded role - can't be deleted }
+        userCount: { type: integer }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/PermissionKey" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PermissionMatrix:
+      type: array
+      items:
+        type: object
+        properties:
+          module: { type: string, example: employees }
+          permissions:
+            type: array
+            items:
+              type: object
+              properties:
+                key: { $ref: "#/components/schemas/PermissionKey" }
+                name: { type: string }
+                description: { type: string }
+                granted: { type: boolean }
+
+    Branch:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, example: Colombo Head Office }
+        address: { type: string, example: 12 Galle Road }
+        city: { type: string, example: Colombo }
+        contactNumber: { type: string, nullable: true, example: "0112345678" }
+        email: { type: string, format: email, nullable: true }
+        employeeCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    BranchInput:
+      type: object
+      required: [name, address, city]
+      properties:
+        name: { type: string, maxLength: 100 }
+        address: { type: string, maxLength: 300 }
+        city: { type: string, maxLength: 100 }
+        contactNumber: { type: string, nullable: true, description: Optional. "" or null clears it. }
+        email: { type: string, format: email, nullable: true, description: Optional. "" or null clears it. }
+
+    Employee:
+      type: object
+      properties:
+        id: { type: string }
+        epfNo: { type: string, example: EPF-0001 }
+        serviceNo: { type: string, example: SN-0001 }
+        name: { type: string, example: Nimal Perera }
+        nic: { type: string, example: 851234567V }
+        appointDate: { type: string, format: date-time, example: "2024-03-15T00:00:00.000Z" }
+        address: { type: string, nullable: true }
+        mobileNumber: { type: string, nullable: true }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        branchId: { type: string }
+        branch:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            city: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    EmployeeInput:
+      type: object
+      required: [epfNo, serviceNo, name, nic, appointDate, gender, branchId]
+      properties:
+        epfNo: { type: string, maxLength: 30, description: Unique }
+        serviceNo: { type: string, maxLength: 30, description: Unique }
+        name: { type: string, maxLength: 150 }
+        nic:
+          type: string
+          description: Unique. Sri Lankan NIC - 9 digits + V/X (old) or 12 digits (new). Stored upper-cased.
+          example: 851234567V
+        appointDate: { type: string, format: date, example: "2024-03-15" }
+        address: { type: string, nullable: true }
+        mobileNumber: { type: string, nullable: true, example: "0771234567" }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        branchId: { type: string, description: The branch the employee is assigned to }
+
+    SystemConfig:
+      type: object
+      properties:
+        id: { type: string }
+        key: { type: string, example: MAX_SHIFT_HOURS }
+        displayName: { type: string, example: Maximum shift hours }
+        value: { type: string, example: "8", description: Always stored as text }
+        valueType: { type: string, enum: [STRING, NUMBER, BOOLEAN, JSON] }
+        typedValue: { description: "`value` parsed to `valueType` (number, boolean, object, ...)" }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness/readiness probe (also checks the database)
+      security: []
+      responses:
+        "200": { description: Healthy }
+        "503": { description: Database unreachable }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in
+      description: Sets the `cleaner_session` HTTP-only cookie and also returns the token for Bearer use. There is no public sign-up - users are created via POST /users.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: superadmin@cleaner.test }
+                password: { type: string, example: SuperAdmin@12345 }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/UserWithPermissions"
+                  - type: object
+                    properties:
+                      token: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Invalid email or password }
+        "403": { description: Account deactivated }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out (clears the session cookie)
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user, role and effective permissions
+      description: "Returns `{ user: null, permissions: [] }` (200) when not signed in."
+      security: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserWithPermissions" }
+
+  /profile:
+    get:
+      tags: [Profile]
+      summary: My profile and permissions
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserWithPermissions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Profile]
+      summary: Update my name / mobile number
+      description: Email, role and active status can't be changed here.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                mobileNumber: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /profile/change-password:
+    post:
+      tags: [Profile]
+      summary: Change my password
+      description: Signs out every other session and returns a fresh token/cookie for this one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword, confirmPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, description: "Min 8 characters, at least one letter and one number" }
+                confirmPassword: { type: string }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  token: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users
+      description: "Requires `users.view`."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { in: query, name: roleId, schema: { type: string } }
+        - { in: query, name: isActive, schema: { type: string, enum: ["true", "false"] } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of users
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageMeta"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Users]
+      summary: Create a user
+      description: "Requires `users.create`. Only a super admin can assign a super admin role. The password is stored as a bcrypt hash."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, roleId]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                mobileNumber: { type: string, nullable: true }
+                password: { type: string, description: "Min 8 characters, at least one letter and one number" }
+                roleId: { type: string }
+                isActive: { type: boolean, default: true }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Users]
+      summary: Get a user
+      description: "Requires `users.view`."
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Users]
+      summary: Update a user, change their role, or activate/deactivate them
+      description: >
+        Requires `users.update`. You can't change your own role or deactivate
+        yourself; only a super admin can edit super admin users; the last
+        active super admin can't be deactivated or demoted. Deactivation
+        revokes the user's sessions immediately.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                mobileNumber: { type: string, nullable: true }
+                roleId: { type: string }
+                isActive: { type: boolean }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Users]
+      summary: Delete a user
+      description: "Requires `users.delete`. You can't delete yourself or the last active super admin."
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /users/{id}/reset-password:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Users]
+      summary: Set a new password for another user
+      description: "Requires `users.update`. Signs that user out of every session."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword]
+              properties:
+                newPassword: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /permissions:
+    get:
+      tags: [Roles & Permissions]
+      summary: The permission catalog
+      description: "Requires `roles.view`. Every permission key that can be granted to a role, flat and grouped by module."
+      responses:
+        "200":
+          description: Catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { $ref: "#/components/schemas/PermissionKey" }
+                        module: { type: string }
+                        name: { type: string }
+                        description: { type: string }
+                  modules:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module: { type: string }
+                        permissions: { type: array, items: { type: object } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /roles:
+    get:
+      tags: [Roles & Permissions]
+      summary: List roles
+      description: "Requires `roles.view`."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: Roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roles:
+                    type: array
+                    items: { $ref: "#/components/schemas/Role" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Roles & Permissions]
+      summary: Create a role
+      description: >
+        Requires `roles.create` (plus `roles.assign_permissions` when
+        `permissionKeys` is non-empty). You can only grant permissions you hold.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string, example: SUPERVISOR, description: "UPPER_SNAKE, unique, immutable" }
+                name: { type: string, example: Supervisor }
+                description: { type: string, nullable: true }
+                permissionKeys:
+                  type: array
+                  items: { $ref: "#/components/schemas/PermissionKey" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { $ref: "#/components/schemas/Role" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /roles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Roles & Permissions]
+      summary: Get a role with its permission matrix
+      description: "Requires `roles.view`."
+      responses:
+        "200":
+          description: Role
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { $ref: "#/components/schemas/Role" }
+                  permissionMatrix: { $ref: "#/components/schemas/PermissionMatrix" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Roles & Permissions]
+      summary: Rename a role / change its description
+      description: "Requires `roles.update`. The code can't change."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { $ref: "#/components/schemas/Role" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Roles & Permissions]
+      summary: Delete a custom role
+      description: "Requires `roles.delete`. System roles (403) and roles still held by users (409) can't be deleted."
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /roles/{id}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Roles & Permissions]
+      summary: A role's permissions as a matrix
+      description: "Requires `roles.view`."
+      responses:
+        "200":
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roleId: { type: string }
+                  permissions:
+                    type: array
+                    items: { $ref: "#/components/schemas/PermissionKey" }
+                  permissionMatrix: { $ref: "#/components/schemas/PermissionMatrix" }
+    put:
+      tags: [Roles & Permissions]
+      summary: Replace a role's whole permission set
+      description: >
+        Requires `roles.assign_permissions`. Takes effect on the role's users'
+        very next request. The super admin role can't be changed (400). You can
+        only add permissions you hold yourself.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissionKeys]
+              properties:
+                permissionKeys:
+                  type: array
+                  items: { $ref: "#/components/schemas/PermissionKey" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { $ref: "#/components/schemas/Role" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Roles & Permissions]
+      summary: Grant and/or revoke individual permissions
+      description: "Requires `roles.assign_permissions`. You can only grant permissions you hold yourself."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grant:
+                  type: array
+                  items: { $ref: "#/components/schemas/PermissionKey" }
+                revoke:
+                  type: array
+                  items: { $ref: "#/components/schemas/PermissionKey" }
+            example:
+              grant: [employees.delete]
+              revoke: [system_configs.update]
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { $ref: "#/components/schemas/Role" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /branches:
+    get:
+      tags: [Branches]
+      summary: List branches (with employee counts)
+      description: "Requires `branches.view`. `all=true` returns every branch in one page (for dropdowns)."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { in: query, name: city, schema: { type: string } }
+        - { in: query, name: all, schema: { type: string, enum: ["true"] } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of branches
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageMeta"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/Branch" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Branches]
+      summary: Add a branch
+      description: "Requires `branches.create`. Contact details are optional."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  branch: { $ref: "#/components/schemas/Branch" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /branches/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Branches]
+      summary: Get a branch
+      description: "Requires `branches.view`."
+      responses:
+        "200":
+          description: Branch
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  branch: { $ref: "#/components/schemas/Branch" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Branches]
+      summary: Update a branch
+      description: "Requires `branches.update`. Send only the fields to change."
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  branch: { $ref: "#/components/schemas/Branch" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Branches]
+      summary: Remove a branch
+      description: "Requires `branches.delete`. Refused (409) while employees are assigned to it."
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /employees:
+    get:
+      tags: [Employees]
+      summary: List employees
+      description: "Requires `employees.view`. Search matches name, EPF No, Service No, NIC and mobile number."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { in: query, name: branchId, schema: { type: string } }
+        - { in: query, name: gender, schema: { type: string, enum: [MALE, FEMALE, OTHER] } }
+        - { in: query, name: sortBy, schema: { type: string, enum: [name, epfNo, serviceNo, appointDate, createdAt], default: createdAt } }
+        - { in: query, name: sortOrder, schema: { type: string, enum: [asc, desc] } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of employees
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageMeta"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/Employee" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Employees]
+      summary: Add an employee (assigned to a branch)
+      description: "Requires `employees.create`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmployeeInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  employee: { $ref: "#/components/schemas/Employee" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /employees/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Employees]
+      summary: Get an employee
+      description: "Requires `employees.view`."
+      responses:
+        "200":
+          description: Employee
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  employee: { $ref: "#/components/schemas/Employee" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Employees]
+      summary: Update an employee / move them to another branch
+      description: "Requires `employees.update`. Send only the fields to change; `branchId` re-assigns the branch."
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmployeeInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  employee: { $ref: "#/components/schemas/Employee" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Employees]
+      summary: Remove an employee
+      description: "Requires `employees.delete`."
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /system-configs:
+    get:
+      tags: [System Configs]
+      summary: List system config variables
+      description: "Requires `system_configs.view`."
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { in: query, name: key, description: Exact key match, schema: { type: string } }
+        - { in: query, name: valueType, schema: { type: string, enum: [STRING, NUMBER, BOOLEAN, JSON] } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of configs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageMeta"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/SystemConfig" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [System Configs]
+      summary: Add a system-defined variable
+      description: "Requires `system_configs.create`. The value is validated against `valueType`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, displayName, value]
+              properties:
+                key: { type: string, example: MAX_SHIFT_HOURS, description: "UPPER_SNAKE, unique, immutable" }
+                displayName: { type: string, example: Maximum shift hours }
+                value: { oneOf: [{ type: string }, { type: number }, { type: boolean }], example: 8 }
+                valueType: { type: string, enum: [STRING, NUMBER, BOOLEAN, JSON], default: STRING }
+                description: { type: string, nullable: true }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  config: { $ref: "#/components/schemas/SystemConfig" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /system-configs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [System Configs]
+      summary: Get a system config variable
+      description: "Requires `system_configs.view`."
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  config: { $ref: "#/components/schemas/SystemConfig" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [System Configs]
+      summary: Change a variable's display name, value, type or description
+      description: "Requires `system_configs.update`. The key can't change (400)."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                value: { oneOf: [{ type: string }, { type: number }, { type: boolean }] }
+                valueType: { type: string, enum: [STRING, NUMBER, BOOLEAN, JSON] }
+                description: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  config: { $ref: "#/components/schemas/SystemConfig" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [System Configs]
+      summary: Remove a system config variable
+      description: "Requires `system_configs.delete`."
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
