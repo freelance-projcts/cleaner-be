@@ -23,6 +23,7 @@ tags:
   - name: Roles & Permissions
   - name: Branches
   - name: Employees
+  - name: Salaries
   - name: System Configs
   - name: Health
 
@@ -240,6 +241,7 @@ components:
         address: { type: string, nullable: true }
         mobileNumber: { type: string, nullable: true }
         gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        employeeType: { type: string, nullable: true, example: CLEANER, description: "An EMPLOYEE_TYPES code - see GET /employees/types for display names" }
         branchId: { type: string }
         branch:
           type: object
@@ -265,7 +267,131 @@ components:
         address: { type: string, nullable: true }
         mobileNumber: { type: string, nullable: true, example: "0771234567" }
         gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        employeeType:
+          type: string
+          nullable: true
+          maxLength: 100
+          example: CLEANER
+          description: >-
+            Optional. An employee type code from GET /employees/types (the EMPLOYEE_TYPES system
+            config). The display name is also accepted (case-insensitive); the code is always stored.
+            "" or null clears it.
         branchId: { type: string, description: The branch the employee is assigned to }
+
+    SalaryRules:
+      type: object
+      description: "The SALARY_RULES system config. Multipliers of the daily salary; EPF/ETF rates are fractions (0.08 = 8%)."
+      properties:
+        poyaDayMultiplier: { type: number }
+        extraPoyaDayMultiplier: { type: number }
+        sundayMultiplier: { type: number }
+        leaveDayMultiplier: { type: number }
+        mercantileDayMultiplier: { type: number }
+        companyHolidayMultiplier: { type: number }
+        deepCleaningMultiplier: { type: number }
+        nightShiftDivisor: { type: number }
+        hoursPerDay: { type: number }
+        ot1Multiplier: { type: number }
+        ot2Multiplier: { type: number }
+        epfEmployeeRate: { type: number }
+        epfEmployerRate: { type: number }
+        etfEmployerRate: { type: number }
+
+    SalaryInputs:
+      type: object
+      required: [workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, ot1Hours, ot2Hours, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction]
+      properties:
+        workedDays: { type: integer, minimum: 0, maximum: 31 }
+        poyaDays: { type: integer, minimum: 0, maximum: 5 }
+        extraPoyaDays: { type: integer, minimum: 0, maximum: 5 }
+        sundayDays: { type: integer, minimum: 0, maximum: 5 }
+        leaveDays: { type: integer, minimum: 0, maximum: 31 }
+        mercantileDays: { type: integer, minimum: 0, maximum: 10 }
+        companyHolidayDays: { type: integer, minimum: 0, maximum: 31 }
+        deepCleaningDays: { type: integer, minimum: 0, maximum: 31 }
+        nightShiftDays: { type: integer, minimum: 0, maximum: 31 }
+        ot1Hours: { type: number, minimum: 0, maximum: 300, description: At most 1 decimal place }
+        ot2Hours: { type: number, minimum: 0, maximum: 300, description: At most 1 decimal place }
+        incentive: { type: number, minimum: 0, description: "Rs., at most 2 decimals" }
+        allowance: { type: number, minimum: 0 }
+        arrears: { type: number, minimum: 0 }
+        bypart: { type: number, minimum: 0 }
+        welfareDeduction: { type: number, minimum: 0 }
+        advanceDeduction: { type: number, minimum: 0 }
+        shanthaStoresDeduction: { type: number, minimum: 0 }
+        singerDeduction: { type: number, minimum: 0 }
+
+    SalaryCalculation:
+      type: object
+      description: "Every amount from the salary calculation (dayPay = gross). Each must match the server's recalculation to within half a cent."
+      required: [normalPay, poyaRate, poyaPay, extraPoyaRate, extraPoyaPay, sundayRate, sundayPay, leaveRate, leavePay, mercantileRate, mercantilePay, companyHolidayRate, companyHolidayPay, deepCleaningRate, deepCleaningPay, nightShiftRate, nightShiftPay, ot1Rate, ot1Pay, ot2Rate, ot2Pay, dayPay, epf, afterEpf, epfEmployer, etfEmployer, totalBeforeDeductions, totalDeductions, netSalary]
+      properties:
+        normalPay: { type: number }
+        poyaRate: { type: number }
+        poyaPay: { type: number }
+        extraPoyaRate: { type: number }
+        extraPoyaPay: { type: number }
+        sundayRate: { type: number }
+        sundayPay: { type: number }
+        leaveRate: { type: number }
+        leavePay: { type: number }
+        mercantileRate: { type: number }
+        mercantilePay: { type: number }
+        companyHolidayRate: { type: number }
+        companyHolidayPay: { type: number }
+        deepCleaningRate: { type: number }
+        deepCleaningPay: { type: number }
+        nightShiftRate: { type: number }
+        nightShiftPay: { type: number }
+        ot1Rate: { type: number }
+        ot1Pay: { type: number }
+        ot2Rate: { type: number }
+        ot2Pay: { type: number }
+        dayPay: { type: number }
+        epf: { type: number }
+        afterEpf: { type: number }
+        epfEmployer: { type: number }
+        etfEmployer: { type: number }
+        totalBeforeDeductions: { type: number }
+        totalDeductions: { type: number }
+        netSalary: { type: number }
+
+    SalarySaveInput:
+      allOf:
+        - $ref: "#/components/schemas/SalaryInputs"
+        - type: object
+          required: [status, dailyRate, calculation]
+          properties:
+            status: { type: string, enum: [DRAFT, COMPLETED] }
+            dailyRate:
+              type: number
+              description: "The daily salary used: the employee type's basicSalary in EMPLOYEE_TYPES, or for a completed salary the rate it was completed with"
+            calculation: { $ref: "#/components/schemas/SalaryCalculation" }
+
+    Salary:
+      allOf:
+        - $ref: "#/components/schemas/SalaryInputs"
+        - type: object
+          properties:
+            id: { type: string }
+            employeeId: { type: string }
+            period: { type: string, example: "2026-12" }
+            status: { type: string, enum: [DRAFT, COMPLETED] }
+            employeeType: { type: string, description: Employee type code when saved }
+            dailyRate: { type: number, description: Snapshot when saved }
+            rules: { $ref: "#/components/schemas/SalaryRules" }
+            grossPay: { type: number }
+            epf: { type: number }
+            totalEarnings: { type: number }
+            totalDeductions: { type: number }
+            netSalary: { type: number }
+            epfEmployer: { type: number }
+            etfEmployer: { type: number }
+            completedAt: { type: string, format: date-time, nullable: true }
+            completedBy: { type: object, nullable: true, properties: { id: { type: string }, name: { type: string } } }
+            updatedBy: { type: object, nullable: true, properties: { id: { type: string }, name: { type: string } } }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
 
     SystemConfig:
       type: object
@@ -866,6 +992,7 @@ paths:
         - $ref: "#/components/parameters/Search"
         - { in: query, name: branchId, schema: { type: string } }
         - { in: query, name: gender, schema: { type: string, enum: [MALE, FEMALE, OTHER] } }
+        - { in: query, name: employeeType, description: Employee type code, schema: { type: string } }
         - { in: query, name: sortBy, schema: { type: string, enum: [name, epfNo, serviceNo, appointDate, createdAt], default: createdAt } }
         - { in: query, name: sortOrder, schema: { type: string, enum: [asc, desc] } }
         - $ref: "#/components/parameters/Page"
@@ -905,6 +1032,30 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /employees/types:
+    get:
+      tags: [Employees]
+      summary: Employee types for the employee form dropdown
+      description: >-
+        Requires `employees.view`. The types from the EMPLOYEE_TYPES system config (managed under
+        /system-configs), so employee forms don't need system config permissions. Pay rates are not included.
+      responses:
+        "200":
+          description: Configured employee types, in their configured order (empty when none are set up)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  types:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string, example: CLEANER, description: Stored on employees }
+                        name: { type: string, example: Cleaner, description: For display }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /employees/{id}:
     parameters:
@@ -946,9 +1097,144 @@ paths:
     delete:
       tags: [Employees]
       summary: Remove an employee
-      description: "Requires `employees.delete`."
+      description: "Requires `employees.delete`. Refused (409) while the employee has saved salaries."
       responses:
         "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /salaries/settings:
+    get:
+      tags: [Salaries]
+      summary: Current salary settings (rules and each employee type's basic salary)
+      description: "Requires `salaries.view`. From the SALARY_RULES and EMPLOYEE_TYPES system configs. `problems` lists anything that would make a save fail (e.g. a type without a basicSalary)."
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rules: { allOf: [{ $ref: "#/components/schemas/SalaryRules" }], nullable: true }
+                  employeeTypes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string, example: CLEANER }
+                        name: { type: string, example: Cleaner }
+                        basicSalary: { type: number, nullable: true, example: 2000, description: "Daily basic salary (Rs.); null = not set yet" }
+                  problems: { type: array, items: { type: string } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /salaries/summary:
+    get:
+      tags: [Salaries]
+      summary: Per-branch salary progress for a month
+      description: "Requires `salaries.view`. Employees are counted in their current branch; totalNet sums draft and completed salaries."
+      parameters:
+        - { in: query, name: period, required: true, schema: { type: string, example: "2026-12" }, description: Month in YYYY-MM format }
+      responses:
+        "200":
+          description: One row per branch
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        branch: { type: object, properties: { id: { type: string }, name: { type: string }, city: { type: string } } }
+                        employees: { type: integer }
+                        drafts: { type: integer }
+                        completed: { type: integer }
+                        totalNet: { type: number }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /salaries:
+    get:
+      tags: [Salaries]
+      summary: A branch's employees with their salary for a month
+      description: "Requires `salaries.view`. `salary` is null for employees with nothing saved yet."
+      parameters:
+        - { in: query, name: period, required: true, schema: { type: string, example: "2026-12" }, description: Month in YYYY-MM format }
+        - { in: query, name: branchId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Employees and salaries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        employee:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            epfNo: { type: string }
+                            serviceNo: { type: string }
+                            name: { type: string }
+                            employeeType: { type: string, nullable: true }
+                            branchId: { type: string }
+                        salary: { allOf: [{ $ref: "#/components/schemas/Salary" }], nullable: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /salaries/{employeeId}/{period}:
+    parameters:
+      - { in: path, name: employeeId, required: true, schema: { type: string } }
+      - { in: path, name: period, required: true, schema: { type: string, example: "2026-12" }, description: Month in YYYY-MM format }
+    get:
+      tags: [Salaries]
+      summary: One employee's salary for a month
+      description: "Requires `salaries.view`."
+      responses:
+        "200":
+          description: Salary
+          content:
+            application/json:
+              schema: { type: object, properties: { salary: { $ref: "#/components/schemas/Salary" } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Salaries]
+      summary: Save (create or update) an employee's salary for a month
+      description: >-
+        Requires `salaries.save`. The salary is saved only if every input is within the form's limits,
+        `dailyRate` is the employee type's basicSalary in EMPLOYEE_TYPES, and recalculating with SALARY_RULES
+        gives every amount in `calculation` - otherwise 400 naming each mismatch. Net salary can't be negative.
+        Not for future months. Once COMPLETED, only a super admin can change it (403 otherwise), and it is
+        recalculated with the rate and rules it was completed with.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalarySaveInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { type: object, properties: { salary: { $ref: "#/components/schemas/Salary" } } }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, properties: { salary: { $ref: "#/components/schemas/Salary" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /system-configs:

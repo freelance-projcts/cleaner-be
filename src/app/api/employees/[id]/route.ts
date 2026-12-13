@@ -3,7 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission, apiErrorResponse, parseBody, ApiError } from "@/lib/api-auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { employeeUpdateSchema } from "@/lib/validators";
-import { employeeSelect, assertBranchExists, assertEmployeeIdentifiersUnique } from "@/lib/employees";
+import {
+  employeeSelect,
+  assertBranchExists,
+  assertEmployeeIdentifiersUnique,
+  resolveEmployeeType,
+} from "@/lib/employees";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -30,8 +35,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     if (data.branchId) await assertBranchExists(data.branchId);
     await assertEmployeeIdentifiersUnique(data, id);
+    const employeeType = await resolveEmployeeType(data.employeeType);
 
-    const employee = await prisma.employee.update({ where: { id }, data, select: employeeSelect });
+    const employee = await prisma.employee.update({
+      where: { id },
+      data: { ...data, employeeType },
+      select: employeeSelect,
+    });
     return NextResponse.json({ employee });
   } catch (err) {
     return apiErrorResponse(err);
@@ -42,6 +52,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   try {
     await requirePermission(PERMISSIONS.EMPLOYEES_DELETE);
     const { id } = await params;
+
+    // Payroll history is kept - an employee with saved salaries can't be removed.
+    const salaryCount = await prisma.salary.count({ where: { employeeId: id } });
+    if (salaryCount > 0) {
+      throw new ApiError(409, `Cannot delete an employee with ${salaryCount} saved salary record(s)`);
+    }
+
     await prisma.employee.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {

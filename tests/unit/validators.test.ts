@@ -9,6 +9,8 @@ import {
   userCreateSchema,
   rolePermissionsChangeSchema,
   validateConfigValue,
+  validateKnownConfig,
+  EMPLOYEE_TYPES_CONFIG_KEY,
   normalizeEnumParam,
   genders,
 } from "../../src/lib/validators";
@@ -114,4 +116,37 @@ test("normalizeEnumParam", () => {
   assert.deepEqual(normalizeEnumParam(null, genders), { value: undefined, invalid: false });
   assert.deepEqual(normalizeEnumParam("female", genders), { value: "FEMALE", invalid: false });
   assert.deepEqual(normalizeEnumParam("x", genders), { value: undefined, invalid: true });
+});
+
+test("employee: employeeType is optional, trimmed, and \"\" clears it", () => {
+  assert.equal(employeeCreateSchema.parse(validEmployee).employeeType, undefined);
+  assert.equal(employeeCreateSchema.parse({ ...validEmployee, employeeType: "  Cleaner " }).employeeType, "Cleaner");
+  assert.equal(employeeUpdateSchema.parse({ employeeType: "" }).employeeType, null);
+  assert.equal(employeeCreateSchema.safeParse({ ...validEmployee, employeeType: "x".repeat(101) }).success, false);
+});
+
+test("EMPLOYEE_TYPES config: list of {code, name, basicSalary} with unique codes and names", () => {
+  const k = EMPLOYEE_TYPES_CONFIG_KEY;
+  const v = (types: unknown) => validateKnownConfig(k, "JSON", JSON.stringify(types));
+  const cleaner = { code: "CLEANER", name: "Cleaner", basicSalary: 2000 };
+  assert.equal(v([cleaner, { code: "SUPERVISOR", name: "Supervisor", basicSalary: null }]), null);
+  assert.equal(v([{ code: "CLEANER", name: "Cleaner" }]), null); // basicSalary optional
+  assert.equal(v([]), null);
+  assert.notEqual(validateKnownConfig(k, "STRING", JSON.stringify([cleaner])), null);
+  assert.notEqual(v(["Cleaner"]), null); // the old list-of-names shape
+  assert.notEqual(v({ CLEANER: cleaner }), null);
+  assert.notEqual(v([{ ...cleaner, code: "cleaner" }]), null);
+  assert.notEqual(v([{ ...cleaner, code: "1ST" }]), null);
+  assert.notEqual(v([{ ...cleaner, name: " " }]), null);
+  assert.notEqual(v([{ ...cleaner, basicSalary: 0 }]), null);
+  assert.notEqual(v([{ ...cleaner, basicSalary: "2000" }]), null);
+  assert.notEqual(v([{ ...cleaner, basicSalary: 2000.555 }]), null);
+  assert.notEqual(v([{ ...cleaner, rate: 1 }]), null);
+  assert.notEqual(v([cleaner, { ...cleaner, name: "Other" }]), null); // duplicate code
+  assert.notEqual(v([cleaner, { ...cleaner, code: "OTHER", name: "cleaner" }]), null); // duplicate name
+  // Other keys get no extra rules.
+  assert.equal(validateKnownConfig("SOMETHING_ELSE", "STRING", "anything"), null);
+  // The create schema applies the rule.
+  const bad = systemConfigCreateSchema.safeParse({ key: k, displayName: "Types", valueType: "JSON", value: '"Cleaner"' });
+  assert.equal(bad.success, false);
 });

@@ -121,3 +121,49 @@ test("a staff-style role can manage employees but not delete them or touch branc
   assert.equal((await staff.post("/api/branches", { name: unique("B"), address: "a", city: "b" })).status, 403);
   assert.equal((await staff.get("/api/branches")).status, 200);
 });
+
+test("employee type comes from the EMPLOYEE_TYPES config and is validated", async () => {
+  const admin = await superAdminClient();
+  const branch = await createBranch(admin);
+  const { client: staff } = await createUserWithPermissions(admin, ["employees.view", "employees.create"]);
+
+  // Readable with employee permissions alone (no system_configs.* needed).
+  const typesRes = await staff.get("/api/employees/types");
+  assert.equal(typesRes.status, 200);
+  const { types } = (await typesRes.json()) as { types: { code: string; name: string; basicSalary?: number }[] };
+  assert.ok(types.length > 0, "run `npm run db:seed` to create EMPLOYEE_TYPES");
+  const type = types[0];
+  assert.equal(type.basicSalary, undefined, "pay rates aren't exposed to employee users");
+
+  // Sent by code - or by display name, case-insensitively - and always stored as the code.
+  const created = await staff.post("/api/employees", employeePayload(branch.id, { employeeType: type.code }));
+  assert.equal(created.status, 201, await created.clone().text());
+  const { employee } = await created.json();
+  assert.equal(employee.employeeType, type.code);
+  const byName = await staff.post("/api/employees", employeePayload(branch.id, { employeeType: type.name.toLowerCase() }));
+  const byNameEmployee = (await byName.json()).employee;
+  assert.equal(byNameEmployee.employeeType, type.code);
+
+  const filtered = await (await admin.get(`/api/employees?branchId=${branch.id}&employeeType=${encodeURIComponent(type.code)}`)).json();
+  assert.equal(filtered.total, 2);
+
+  const unknown = await admin.post("/api/employees", employeePayload(branch.id, { employeeType: unique("NoSuchType") }));
+  assert.equal(unknown.status, 400);
+  assert.equal((await admin.patch(`/api/employees/${employee.id}`, { employeeType: unique("Nope") })).status, 400);
+
+  const cleared = await admin.patch(`/api/employees/${employee.id}`, { employeeType: "" });
+  assert.equal((await cleared.json()).employee.employeeType, null);
+
+  // The config itself must stay a valid list...
+  const config = (await (await admin.get("/api/system-configs?key=EMPLOYEE_TYPES")).json()).items[0];
+  assert.equal((await admin.patch(`/api/system-configs/${config.id}`, { value: '["Cleaner"]' })).status, 400);
+  assert.equal((await admin.patch(`/api/system-configs/${config.id}`, { valueType: "STRING" })).status, 400);
+  // ...and can't drop a code an employee still uses (renaming is fine).
+  const current = config.typedValue as { code: string; name: string }[];
+  const withoutType = current.filter((t) => t.code !== type.code);
+  assert.equal((await admin.patch(`/api/system-configs/${config.id}`, { value: JSON.stringify(withoutType) })).status, 409);
+  assert.equal((await admin.delete(`/api/system-configs/${config.id}`)).status, 409);
+
+  await admin.delete(`/api/employees/${employee.id}`);
+  await admin.delete(`/api/employees/${byNameEmployee.id}`);
+});
