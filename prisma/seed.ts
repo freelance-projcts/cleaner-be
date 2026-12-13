@@ -1,8 +1,10 @@
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { PERMISSION_CATALOG, DEFAULT_ROLE_PERMISSIONS, SYSTEM_ROLE_CODES, PermissionKey } from "../src/lib/permissions";
-
-const prisma = new PrismaClient();
+import { EMPLOYEE_TYPES_CONFIG_KEY } from "../src/lib/validators";
+import { DEFAULT_SALARY_RULES, SALARY_RULES_CONFIG_KEY } from "../src/lib/salary-calc";
+// The app's client (node-postgres driver adapter) - connects on networks where
+// Prisma's built-in connector can't (see src/lib/prisma.ts).
+import { prisma } from "../src/lib/prisma";
 
 /**
  * Idempotent - safe to re-run after every deploy:
@@ -11,7 +13,11 @@ const prisma = new PrismaClient();
  *    permissions are applied only on first creation - later grants/revokes
  *    made through the API are never overwritten),
  *  - creates the first super admin account if no user has that email yet
- *    (an existing account's password is never reset).
+ *    (an existing account's password is never reset),
+ *  - creates the EMPLOYEE_TYPES system config (Cleaner, Supervisor - basic
+ *    salaries left unset, since a made-up pay rate is worse than none) if
+ *    missing (an existing list is never overwritten),
+ *  - creates the SALARY_RULES config (multipliers, EPF/ETF rates) if missing.
  */
 async function main() {
   for (const p of PERMISSION_CATALOG) {
@@ -77,6 +83,39 @@ async function main() {
     createdSuperAdmin = true;
   }
 
+  const employeeTypes = await prisma.systemConfig.findUnique({ where: { key: EMPLOYEE_TYPES_CONFIG_KEY } });
+  if (!employeeTypes) {
+    await prisma.systemConfig.create({
+      data: {
+        key: EMPLOYEE_TYPES_CONFIG_KEY,
+        displayName: "Employee types",
+        valueType: "JSON",
+        value: JSON.stringify([
+          { code: "CLEANER", name: "Cleaner", basicSalary: null },
+          { code: "SUPERVISOR", name: "Supervisor", basicSalary: null },
+        ]),
+        description:
+          "Every employee type with its daily basic salary (Rs.). code is stored on employees and salaries - never " +
+          "change a code in use; name can be renamed freely. basicSalary null = not set yet (salaries can't be saved for that type).",
+      },
+    });
+  }
+
+  const salaryRules = await prisma.systemConfig.findUnique({ where: { key: SALARY_RULES_CONFIG_KEY } });
+  if (!salaryRules) {
+    await prisma.systemConfig.create({
+      data: {
+        key: SALARY_RULES_CONFIG_KEY,
+        displayName: "Salary calculation rules",
+        valueType: "JSON",
+        value: JSON.stringify(DEFAULT_SALARY_RULES),
+        description:
+          "Multipliers of the daily salary (poya, Sunday, leave, mercantile, company holiday, deep cleaning, OT), " +
+          "night shift divisor, hours per day, and EPF/ETF rates as fractions (0.08 = 8%). Used to calculate and check every salary.",
+      },
+    });
+  }
+
   console.log("Seed complete:");
   console.log(`  Permissions: ${PERMISSION_CATALOG.length}`);
   console.log(`  Roles: ${superAdminRole.name}, ${adminRole.name}, ${staffRole.name}`);
@@ -85,6 +124,12 @@ async function main() {
       ? `  Super admin created: ${superAdmin.email} / ${password}`
       : `  Super admin already exists: ${superAdmin.email} (password unchanged)`
   );
+  console.log(
+    employeeTypes
+      ? `  ${EMPLOYEE_TYPES_CONFIG_KEY} already exists (unchanged)`
+      : `  ${EMPLOYEE_TYPES_CONFIG_KEY} created: Cleaner, Supervisor (set their basicSalary in System Configs)`
+  );
+  console.log(`  ${SALARY_RULES_CONFIG_KEY} ${salaryRules ? "already exists (unchanged)" : "created with default values"}`);
 }
 
 main()

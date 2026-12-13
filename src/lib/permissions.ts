@@ -30,6 +30,9 @@ export const PERMISSIONS = {
   BRANCHES_UPDATE: "branches.update",
   BRANCHES_DELETE: "branches.delete",
 
+  SALARIES_VIEW: "salaries.view",
+  SALARIES_SAVE: "salaries.save",
+
   SYSTEM_CONFIGS_VIEW: "system_configs.view",
   SYSTEM_CONFIGS_CREATE: "system_configs.create",
   SYSTEM_CONFIGS_UPDATE: "system_configs.update",
@@ -66,6 +69,9 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: PERMISSIONS.BRANCHES_CREATE, module: "branches", name: "Create branches", description: "Add branches" },
   { key: PERMISSIONS.BRANCHES_UPDATE, module: "branches", name: "Update branches", description: "Edit branches" },
   { key: PERMISSIONS.BRANCHES_DELETE, module: "branches", name: "Delete branches", description: "Remove branches that have no employees" },
+
+  { key: PERMISSIONS.SALARIES_VIEW, module: "salaries", name: "View salaries", description: "See monthly salaries and pay sheets" },
+  { key: PERMISSIONS.SALARIES_SAVE, module: "salaries", name: "Save salaries", description: "Add and edit draft salaries and mark them completed (completed salaries can only be changed by a super admin)" },
 
   { key: PERMISSIONS.SYSTEM_CONFIGS_VIEW, module: "system_configs", name: "View system configs", description: "See system configuration variables" },
   { key: PERMISSIONS.SYSTEM_CONFIGS_CREATE, module: "system_configs", name: "Create system configs", description: "Add system configuration variables" },
@@ -106,6 +112,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<"ADMIN" | "STAFF_USER", Permission
     PERMISSIONS.BRANCHES_CREATE,
     PERMISSIONS.BRANCHES_UPDATE,
     PERMISSIONS.BRANCHES_DELETE,
+    PERMISSIONS.SALARIES_VIEW,
+    PERMISSIONS.SALARIES_SAVE,
     PERMISSIONS.SYSTEM_CONFIGS_VIEW,
     PERMISSIONS.SYSTEM_CONFIGS_UPDATE,
   ],

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { SALARY_CALCULATION_KEYS, SALARY_RULES_CONFIG_KEY, validateSalaryRules } from "./salary-calc";
+import { EMPLOYEE_TYPES_CONFIG_KEY, validateEmployeeTypes } from "./employee-types";
+
+export { EMPLOYEE_TYPES_CONFIG_KEY };
 
 export const genders = ["MALE", "FEMALE", "OTHER"] as const;
 export const configValueTypes = ["STRING", "NUMBER", "BOOLEAN", "JSON"] as const;
@@ -195,6 +199,8 @@ export const employeeCreateSchema = z.object({
   address: optionalText(300),
   mobileNumber: optionalPhone,
   gender: z.enum(genders),
+  /** An EMPLOYEE_TYPES code (or name) - checked and stored as the code in the route. "" / null clears it. */
+  employeeType: optionalText(100),
   branchId: z.string().min(1, "Branch is required"),
 });
 
@@ -223,6 +229,33 @@ export function validateConfigValue(valueType: (typeof configValueTypes)[number]
   }
 }
 
+/** JSON configs that business logic reads by key, and the check each value must pass. */
+const KNOWN_JSON_CONFIGS: Record<string, (value: unknown) => string | null> = {
+  [EMPLOYEE_TYPES_CONFIG_KEY]: validateEmployeeTypes,
+  [SALARY_RULES_CONFIG_KEY]: validateSalaryRules,
+};
+
+/**
+ * Extra rules for configs that business logic reads by key, on top of the
+ * type check above. Returns an error message, or null when valid.
+ */
+export function validateKnownConfig(
+  key: string,
+  valueType: (typeof configValueTypes)[number],
+  value: string
+): string | null {
+  const check = KNOWN_JSON_CONFIGS[key];
+  if (!check) return null;
+  if (valueType !== "JSON") return `${key} must have the JSON value type`;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return "Value must be valid JSON";
+  }
+  return check(parsed);
+}
+
 /** Values may be sent as JSON strings, numbers or booleans - they're always stored as text. */
 const configValue = z
   .union([z.string(), z.number(), z.boolean()])
@@ -242,7 +275,7 @@ export const systemConfigCreateSchema = z
     description: optionalText(500),
   })
   .superRefine((data, ctx) => {
-    const error = validateConfigValue(data.valueType, data.value);
+    const error = validateConfigValue(data.valueType, data.value) ?? validateKnownConfig(data.key, data.valueType, data.value);
     if (error) ctx.addIssue({ code: "custom", message: error, path: ["value"] });
   });
 
@@ -253,3 +286,77 @@ export const systemConfigUpdateSchema = z.object({
   valueType: z.enum(configValueTypes).optional(),
   description: optionalText(500),
 });
+
+// ---------------------------------------------------------------- salaries
+
+export const salaryStatuses = ["DRAFT", "COMPLETED"] as const;
+
+/** "YYYY-MM" with a real month. */
+export const PERIOD_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Has at most `places` decimal places (tolerant of binary float noise, e.g. 0.1 + 0.2). */
+const hasDecimals = (v: number, places: number) => {
+  const f = 10 ** places;
+  return Math.abs(Math.round(v * f) - v * f) < 1e-6;
+};
+
+/** Whole days, 0..max - the same limits as the salary form. */
+const days = (label: string, max: number) =>
+  z
+    .number({ error: `${label} must be a number` })
+    .int(`${label} must be a whole number`)
+    .min(0, `${label} can't be negative`)
+    .max(max, `${label} can't be more than ${max}`);
+
+/** OT hours, 0..300 in steps of 0.1. */
+const hours = (label: string) =>
+  z
+    .number({ error: `${label} must be a number` })
+    .min(0, `${label} can't be negative`)
+    .max(300, `${label} can't be more than 300`)
+    .refine((v) => hasDecimals(v, 1), `${label} can have at most 1 decimal place`);
+
+/** Rupee amounts, 0..10,000,000 with cents. */
+const amount = (label: string) =>
+  z
+    .number({ error: `${label} must be a number` })
+    .min(0, `${label} can't be negative`)
+    .max(10_000_000, `${label} can't be more than 10,000,000`)
+    .refine((v) => hasDecimals(v, 2), `${label} can have at most 2 decimal places`);
+
+/**
+ * PUT /api/salaries/:employeeId/:period. The client sends the inputs, the daily
+ * rate it used and its full calculation; the route recomputes everything and
+ * only saves when every amount matches.
+ */
+export const salarySaveSchema = z.object({
+  status: z.enum(salaryStatuses),
+  dailyRate: z.number({ error: "dailyRate must be a number" }).positive("dailyRate must be greater than 0"),
+  workedDays: days("Worked days", 31),
+  poyaDays: days("Worked poya days", 5),
+  extraPoyaDays: days("Extra poya days", 5),
+  sundayDays: days("Worked Sundays", 5),
+  leaveDays: days("Worked leave days", 31),
+  mercantileDays: days("Worked mercantile holidays", 10),
+  companyHolidayDays: days("Company holidays", 31),
+  deepCleaningDays: days("Deep cleaning days", 31),
+  nightShiftDays: days("Night shift days", 31),
+  ot1Hours: hours("OT1 hours"),
+  ot2Hours: hours("OT2 hours"),
+  incentive: amount("Incentive"),
+  allowance: amount("Allowance"),
+  arrears: amount("Arrears"),
+  bypart: amount("Bypart"),
+  welfareDeduction: amount("Welfare deduction"),
+  advanceDeduction: amount("Advance deduction"),
+  shanthaStoresDeduction: amount("Shantha Stores deduction"),
+  singerDeduction: amount("Singer deduction"),
+  calculation: z.object(
+    Object.fromEntries(
+      SALARY_CALCULATION_KEYS.map((k) => [k, z.number({ error: `calculation.${k} must be a number` }).finite()])
+    ) as Record<(typeof SALARY_CALCULATION_KEYS)[number], z.ZodNumber>,
+    { error: "calculation is required - send the amounts shown in the form" }
+  ),
+});
+
+export type SalarySaveInput = z.infer<typeof salarySaveSchema>;

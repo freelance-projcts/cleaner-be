@@ -10,12 +10,13 @@ import {
   EmployeeSortField,
   assertBranchExists,
   assertEmployeeIdentifiersUnique,
+  resolveEmployeeType,
 } from "@/lib/employees";
 import type { Prisma } from "@prisma/client";
 
 /**
  * List employees - search (name / EPF No / Service No / NIC / mobile),
- * `branchId` and `gender` filters, `sortBy` (name, epfNo, serviceNo,
+ * `branchId`, `gender` and `employeeType` filters, `sortBy` (name, epfNo, serviceNo,
  * appointDate, createdAt) + `sortOrder` (asc/desc), server-side pagination.
  */
 export async function GET(req: NextRequest) {
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
     const search = getSearch(searchParams);
     const branchId = searchParams.get("branchId")?.trim() || undefined;
     const gender = normalizeEnumParam(searchParams.get("gender"), genders);
+    const employeeType = searchParams.get("employeeType")?.trim() || undefined;
     const pagination = getPagination(searchParams);
 
     const sortByParam = searchParams.get("sortBy") ?? "createdAt";
@@ -55,6 +57,7 @@ export async function GET(req: NextRequest) {
     }
     if (branchId) where.branchId = branchId;
     if (gender.value) where.gender = gender.value;
+    if (employeeType) where.employeeType = { equals: employeeType, mode: "insensitive" };
 
     const [items, total] = await prisma.$transaction([
       prisma.employee.findMany({
@@ -82,8 +85,9 @@ export async function POST(req: NextRequest) {
 
     await assertBranchExists(data.branchId);
     await assertEmployeeIdentifiersUnique(data);
+    const employeeType = await resolveEmployeeType(data.employeeType);
 
-    const employee = await prisma.employee.create({ data, select: employeeSelect });
+    const employee = await prisma.employee.create({ data: { ...data, employeeType }, select: employeeSelect });
     return NextResponse.json({ employee }, { status: 201 });
   } catch (err) {
     return apiErrorResponse(err);
