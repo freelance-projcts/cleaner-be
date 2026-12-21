@@ -300,6 +300,7 @@ components:
     SalaryInputs:
       type: object
       required: [workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, ot1Hours, ot2Hours, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction]
+      description: "totalDeductions = welfare + advance + Shantha Stores + Singer + other; netSalary = total earnings - totalDeductions."
       properties:
         workedDays: { type: integer, minimum: 0, maximum: 31 }
         poyaDays: { type: integer, minimum: 0, maximum: 5 }
@@ -320,6 +321,7 @@ components:
         advanceDeduction: { type: number, minimum: 0 }
         shanthaStoresDeduction: { type: number, minimum: 0 }
         singerDeduction: { type: number, minimum: 0 }
+        otherDeduction: { type: number, minimum: 0, default: 0, description: "Any other deduction (Rs.), taken off net salary. Optional - defaults to 0." }
 
     SalaryCalculation:
       type: object
@@ -1189,6 +1191,79 @@ paths:
                             employeeType: { type: string, nullable: true }
                             branchId: { type: string }
                         salary: { allOf: [{ $ref: "#/components/schemas/Salary" }], nullable: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Salaries]
+      summary: Clear every salary record
+      description: >-
+        Requires `salaries.clear` (not granted to any role by default - grant it in Roles & Permissions).
+        Permanently deletes every salary, draft and completed, for every month. The body must confirm it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: ["DELETE ALL SALARIES"] }
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  deleted: { type: integer, description: Number of salary records deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /salaries/all:
+    get:
+      tags: [Salaries]
+      summary: All saved salaries (not paginated)
+      description: >-
+        Requires `salaries.view`. Every salary record with its employee, filtered with the same search fields
+        as the employee list - no pagination. branchId, gender and employeeType are the employee's current values.
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { in: query, name: period, schema: { type: string, example: "2026-12" }, description: Month in YYYY-MM format }
+        - { in: query, name: status, schema: { type: string, enum: [DRAFT, COMPLETED] } }
+        - { in: query, name: branchId, schema: { type: string } }
+        - { in: query, name: gender, schema: { type: string, enum: [MALE, FEMALE, OTHER] } }
+        - { in: query, name: employeeType, description: Employee type code, schema: { type: string } }
+        - { in: query, name: sortBy, schema: { type: string, enum: [name, epfNo, serviceNo, period, netSalary, updatedAt], default: period } }
+        - { in: query, name: sortOrder, schema: { type: string, enum: [asc, desc] }, description: "Default desc for period/updatedAt, asc otherwise" }
+      responses:
+        "200":
+          description: Every matching salary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Salary"
+                        - type: object
+                          properties:
+                            employee:
+                              type: object
+                              properties:
+                                id: { type: string }
+                                epfNo: { type: string }
+                                serviceNo: { type: string }
+                                name: { type: string }
+                                nic: { type: string }
+                                gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+                                employeeType: { type: string, nullable: true }
+                                branch: { type: object, properties: { id: { type: string }, name: { type: string }, city: { type: string } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
 

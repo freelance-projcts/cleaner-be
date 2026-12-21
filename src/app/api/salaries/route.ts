@@ -44,3 +44,26 @@ export async function GET(req: NextRequest) {
     return apiErrorResponse(err);
   }
 }
+
+/** The exact text the client must send in `confirm` - a guard against clearing by accident. */
+const CLEAR_SALARIES_CONFIRMATION = "DELETE ALL SALARIES";
+
+/**
+ * Permanently delete every salary record (draft and completed, every month).
+ * Requires the `salaries.clear` permission, which no seeded role holds - grant
+ * it in Roles & Permissions only to roles that should have it. The body must
+ * be `{ "confirm": "DELETE ALL SALARIES" }`.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    await requirePermission(PERMISSIONS.SALARIES_CLEAR);
+    const body = await req.json().catch(() => ({}));
+    if (!body || typeof body !== "object" || body.confirm !== CLEAR_SALARIES_CONFIRMATION) {
+      throw new ApiError(400, `To clear every salary, send { "confirm": "${CLEAR_SALARIES_CONFIRMATION}" }`);
+    }
+    const { count } = await prisma.salary.deleteMany({});
+    return NextResponse.json({ ok: true, deleted: count });
+  } catch (err) {
+    return apiErrorResponse(err);
+  }
+}

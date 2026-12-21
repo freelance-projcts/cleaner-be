@@ -13,7 +13,7 @@ const inputs: SalaryInput = {
   workedDays: 24, poyaDays: 1, extraPoyaDays: 0, sundayDays: 2, leaveDays: 1, mercantileDays: 1,
   companyHolidayDays: 0, deepCleaningDays: 1, nightShiftDays: 2, ot1Hours: 10.5, ot2Hours: 4,
   incentive: 2500, allowance: 1000, arrears: 0, bypart: 0,
-  welfareDeduction: 200, advanceDeduction: 1000, shanthaStoresDeduction: 0, singerDeduction: 0,
+  welfareDeduction: 200, advanceDeduction: 1000, shanthaStoresDeduction: 0, singerDeduction: 0, otherDeduction: 350.5,
 };
 
 test("salary save: validated, recalculated, draft -> completed, completed is super-admin only", async () => {
@@ -62,6 +62,8 @@ test("salary save: validated, recalculated, draft -> completed, completed is sup
   assert.equal(saved.netSalary, calculation.netSalary);
   assert.equal(saved.dailyRate, dailyRate);
   assert.equal(saved.ot1Hours, 10.5);
+  assert.equal(saved.otherDeduction, 350.5);
+  assert.equal(saved.totalDeductions, 1550.5);
   assert.deepEqual(saved.rules, settings.rules);
   assert.equal(saved.completedAt, null);
 
@@ -96,6 +98,21 @@ test("salary save: validated, recalculated, draft -> completed, completed is sup
   const summary = await (await clerk.get(`/api/salaries/summary?period=${PERIOD}`)).json();
   const row = summary.items.find((i: { branch: { id: string } }) => i.branch.id === branch.id);
   assert.deepEqual([row.employees, row.drafts, row.completed, row.totalNet], [1, 0, 1, overridden.netSalary]);
+
+  // All salaries, unpaginated, with the employee-list search fields.
+  const all = await (await clerk.get(`/api/salaries/all?period=${PERIOD}&search=${encodeURIComponent(employee.epfNo)}`)).json();
+  assert.equal(all.total, 1);
+  assert.equal(all.items[0].employee.id, employee.id);
+  assert.equal(all.items[0].employee.branch.id, branch.id);
+  assert.equal(all.items[0].netSalary, overridden.netSalary);
+  const byFilters = await (await clerk.get(`/api/salaries/all?branchId=${branch.id}&status=completed&employeeType=${type}`)).json();
+  assert.equal(byFilters.total, 1);
+  assert.equal((await (await clerk.get(`/api/salaries/all?branchId=${branch.id}&status=draft`)).json()).total, 0);
+  assert.equal((await clerk.get("/api/salaries/all?period=2000-13")).status, 400);
+
+  // Clearing needs salaries.clear (no seeded role has it) - only checked for refusal here, so real data is untouched.
+  assert.equal((await clerk.delete("/api/salaries")).status, 403);
+  assert.equal((await admin.delete("/api/salaries")).status, 400); // super admin, but no confirmation
 
   // Payroll history protects the employee.
   assert.equal((await admin.delete(`/api/employees/${employee.id}`)).status, 409);

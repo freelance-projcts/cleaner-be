@@ -200,6 +200,7 @@ model Salary {
   advanceDeduction       Decimal @db.Decimal(12, 2)
   shanthaStoresDeduction Decimal @db.Decimal(12, 2)
   singerDeduction        Decimal @db.Decimal(12, 2)
+  otherDeduction         Decimal @default(0) @db.Decimal(12, 2)
 
   // Verified results (the full breakdown is recomputed from inputs + dailyRate + rules)
   grossPay        Decimal @db.Decimal(14, 2)

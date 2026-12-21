@@ -32,6 +32,7 @@ export const PERMISSIONS = {
 
   SALARIES_VIEW: "salaries.view",
   SALARIES_SAVE: "salaries.save",
+  SALARIES_CLEAR: "salaries.clear",
 
   SYSTEM_CONFIGS_VIEW: "system_configs.view",
   SYSTEM_CONFIGS_CREATE: "system_configs.create",
@@ -71,6 +72,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: PERMISSIONS.BRANCHES_DELETE, module: "branches", name: "Delete branches", description: "Remove branches that have no employees" },
 
   { key: PERMISSIONS.SALARIES_VIEW, module: "salaries", name: "View salaries", description: "See monthly salaries and pay sheets" },
+  { key: PERMISSIONS.SALARIES_CLEAR, module: "salaries", name: "Clear all salaries", description: "Permanently delete every saved salary record (draft and completed). Not granted to any role by default." },
   { key: PERMISSIONS.SALARIES_SAVE, module: "salaries", name: "Save salaries", description: "Add and edit draft salaries and mark them completed (completed salaries can only be changed by a super admin)" },
 
   { key: PERMISSIONS.SYSTEM_CONFIGS_VIEW, module: "system_configs", name: "View system configs", description: "See system configuration variables" },

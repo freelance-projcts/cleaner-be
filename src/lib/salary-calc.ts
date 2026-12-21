@@ -99,6 +99,8 @@ export const SALARY_AMOUNT_FIELDS = [
   "advanceDeduction",
   "shanthaStoresDeduction",
   "singerDeduction",
+  /** Any other deduction (Rs.) - taken off net salary like the others. */
+  "otherDeduction",
 ] as const;
 
 export type SalaryInput = Record<
@@ -145,10 +147,12 @@ export function calculateSalary(dailyRate: number, r: SalaryRules, d: SalaryInpu
   const totalBeforeDeductions = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart
   );
-  const totalDeductions = round2(d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction);
+  const totalDeductions = round2(
+    d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction + d.otherDeduction
+  );
   const netSalary = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart -
-      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction
+      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction - d.otherDeduction
   );
   return {
     normalPay,

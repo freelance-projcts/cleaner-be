@@ -68,6 +68,7 @@ export const salarySelect = {
   advanceDeduction: true,
   shanthaStoresDeduction: true,
   singerDeduction: true,
+  otherDeduction: true,
   grossPay: true,
   epf: true,
   totalEarnings: true,

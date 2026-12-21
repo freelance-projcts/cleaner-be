@@ -351,6 +351,8 @@ export const salarySaveSchema = z.object({
   advanceDeduction: amount("Advance deduction"),
   shanthaStoresDeduction: amount("Shantha Stores deduction"),
   singerDeduction: amount("Singer deduction"),
+  /** Optional so clients that don't send it yet keep working (0 = no other deduction). */
+  otherDeduction: amount("Other deduction").optional().default(0),
   calculation: z.object(
     Object.fromEntries(
       SALARY_CALCULATION_KEYS.map((k) => [k, z.number({ error: `calculation.${k} must be a number` }).finite()])

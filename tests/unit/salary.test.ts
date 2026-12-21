@@ -57,7 +57,7 @@ const sample: SalaryInput = {
   workedDays: 24, poyaDays: 1, extraPoyaDays: 1, sundayDays: 2, leaveDays: 1, mercantileDays: 1,
   companyHolidayDays: 0, deepCleaningDays: 2, nightShiftDays: 4, ot1Hours: 12.5, ot2Hours: 4,
   incentive: 2500, allowance: 1000, arrears: 0, bypart: 1200,
-  welfareDeduction: 200, advanceDeduction: 5000, shanthaStoresDeduction: 0, singerDeduction: 0,
+  welfareDeduction: 200, advanceDeduction: 5000, shanthaStoresDeduction: 0, singerDeduction: 0, otherDeduction: 0,
 };
 
 test("salary: default rules reproduce the frontend's original formula exactly", () => {
@@ -73,6 +73,7 @@ test("salary: default rules reproduce the frontend's original formula exactly", 
       incentive: rand(1000000) / 100, allowance: rand(1000000) / 100, arrears: rand(1000000) / 100, bypart: rand(1000000) / 100,
       welfareDeduction: rand(100000) / 100, advanceDeduction: rand(100000) / 100,
       shanthaStoresDeduction: rand(100000) / 100, singerDeduction: rand(100000) / 100,
+      otherDeduction: 0, // not in the original formula
     };
     assert.deepEqual(calculateSalary(rate, DEFAULT_SALARY_RULES, d), originalFrontendCalc(rate, d), `rate ${rate}`);
   }
@@ -140,4 +141,20 @@ test("codeFromName matches the data migration's rule", () => {
   assert.equal(codeFromName("Cleaner"), "CLEANER");
   assert.equal(codeFromName(" Senior Cleaner (Night) "), "SENIOR_CLEANER_NIGHT");
   assert.equal(codeFromName("1st shift"), "T_1ST_SHIFT");
+});
+
+test("salary: other deduction is part of total deductions and comes off net salary", () => {
+  const without = calculateSalary(1500, DEFAULT_SALARY_RULES, sample);
+  const withOther = calculateSalary(1500, DEFAULT_SALARY_RULES, { ...sample, otherDeduction: 750.25 });
+  assert.equal(withOther.totalDeductions, Math.round((without.totalDeductions + 750.25) * 100) / 100);
+  assert.equal(withOther.netSalary, Math.round((without.netSalary - 750.25) * 100) / 100);
+  assert.equal(withOther.dayPay, without.dayPay); // gross and EPF unaffected
+  assert.equal(withOther.epf, without.epf);
+  // Optional in the save schema (defaults to 0) so existing clients keep working.
+  const calculation = without;
+  const noOther: Partial<SalaryInput> = { ...sample };
+  delete noOther.otherDeduction;
+  const parsed = salarySaveSchema.parse({ status: "DRAFT", dailyRate: 1500, ...noOther, calculation });
+  assert.equal(parsed.otherDeduction, 0);
+  assert.equal(salarySaveSchema.safeParse({ status: "DRAFT", dailyRate: 1500, ...sample, otherDeduction: -1, calculation }).success, false);
 });

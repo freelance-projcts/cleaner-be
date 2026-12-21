@@ -1051,7 +1051,7 @@
             "description": "Requires salaries.save. Send the inputs, the dailyRate used and the full calculation shown in the form; the server recalculates and refuses to save on any mismatch. Completed salaries can only be changed by a super admin. Fill calculation with every amount from the form (normalPay ... netSalary).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DRAFT\",\n  \"dailyRate\": 2000,\n  \"workedDays\": 24,\n  \"poyaDays\": 0,\n  \"extraPoyaDays\": 0,\n  \"sundayDays\": 0,\n  \"leaveDays\": 0,\n  \"mercantileDays\": 0,\n  \"companyHolidayDays\": 0,\n  \"deepCleaningDays\": 0,\n  \"nightShiftDays\": 0,\n  \"ot1Hours\": 0,\n  \"ot2Hours\": 0,\n  \"incentive\": 0,\n  \"allowance\": 0,\n  \"arrears\": 0,\n  \"bypart\": 0,\n  \"welfareDeduction\": 0,\n  \"advanceDeduction\": 0,\n  \"shanthaStoresDeduction\": 0,\n  \"singerDeduction\": 0,\n  \"calculation\": {}\n}"
+              "raw": "{\n  \"status\": \"DRAFT\",\n  \"dailyRate\": 2000,\n  \"workedDays\": 24,\n  \"poyaDays\": 0,\n  \"extraPoyaDays\": 0,\n  \"sundayDays\": 0,\n  \"leaveDays\": 0,\n  \"mercantileDays\": 0,\n  \"companyHolidayDays\": 0,\n  \"deepCleaningDays\": 0,\n  \"nightShiftDays\": 0,\n  \"ot1Hours\": 0,\n  \"ot2Hours\": 0,\n  \"incentive\": 0,\n  \"allowance\": 0,\n  \"arrears\": 0,\n  \"bypart\": 0,\n  \"welfareDeduction\": 0,\n  \"advanceDeduction\": 0,\n  \"shanthaStoresDeduction\": 0,\n  \"singerDeduction\": 0,\n  \"otherDeduction\": 0,\n  \"calculation\": {}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/salaries/{{employeeId}}/2026-12",
@@ -1062,6 +1062,84 @@
                 "salaries",
                 "{{employeeId}}",
                 "2026-12"
+              ]
+            }
+          }
+        },
+        {
+          "name": "All salaries (not paginated)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view. Every salary with its employee; same search fields as the employee list, no pagination.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries/all?search=&period=&status=&branchId=&gender=&employeeType=&sortBy=period&sortOrder=desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "period",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "branchId",
+                  "value": ""
+                },
+                {
+                  "key": "gender",
+                  "value": ""
+                },
+                {
+                  "key": "employeeType",
+                  "value": ""
+                },
+                {
+                  "key": "sortBy",
+                  "value": "period"
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clear all salaries",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Requires salaries.clear (not granted to any role by default). Permanently deletes EVERY salary record.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": \"DELETE ALL SALARIES\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/salaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries"
               ]
             }
           }
