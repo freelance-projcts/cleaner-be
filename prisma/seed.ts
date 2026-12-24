@@ -67,7 +67,19 @@ async function main() {
   });
 
   const email = (process.env.SEED_SUPER_ADMIN_EMAIL ?? "superadmin@cleaner.test").trim().toLowerCase();
-  const password = process.env.SEED_SUPER_ADMIN_PASSWORD ?? "SuperAdmin@12345";
+  const DEFAULT_PASSWORD = "12345";
+  const password = process.env.SEED_SUPER_ADMIN_PASSWORD ?? DEFAULT_PASSWORD;
+  // The default password is public in this repo - never create a production
+  // super admin with it. (Only matters when the account doesn't exist yet.)
+  if (process.env.NODE_ENV === "production" && password === DEFAULT_PASSWORD) {
+    const exists = await prisma.user.findUnique({ where: { email } });
+    if (!exists) {
+      throw new Error(
+        "Refusing to create the super admin with the default password in production - " +
+          "set SEED_SUPER_ADMIN_PASSWORD to a strong, unique password and run the seed again."
+      );
+    }
+  }
 
   let superAdmin = await prisma.user.findUnique({ where: { email } });
   let createdSuperAdmin = false;
