@@ -5,7 +5,7 @@ const PORT = process.env.TEST_PORT ?? "4173";
 export const BASE_URL = `http://localhost:${PORT}`;
 
 export const SUPER_ADMIN_EMAIL = (process.env.SEED_SUPER_ADMIN_EMAIL ?? "superadmin@cleaner.test").toLowerCase();
-export const SUPER_ADMIN_PASSWORD = process.env.SEED_SUPER_ADMIN_PASSWORD ?? "SuperAdmin@12345";
+export const SUPER_ADMIN_PASSWORD = process.env.SEED_SUPER_ADMIN_PASSWORD ?? "12345";
 
 let server: ChildProcess | null = null;
 
