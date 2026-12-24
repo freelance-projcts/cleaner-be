@@ -179,7 +179,7 @@ npm run db:seed
 The seed creates the permission catalog, the three system roles and the first
 super admin:
 
-- Super admin: `superadmin@cleaner.test` / `SuperAdmin@12345` (override with
+- Super admin: `superadmin@cleaner.test` / `12345` (override with
   `SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD`; change the password
   after the first login in any shared environment)
 

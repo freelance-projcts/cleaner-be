@@ -1,5 +1,9 @@
 [build]
-  command = "npm run build"
+  # NODE_ENV must be "production" for `next build`: with "development" (e.g.
+  # copied from a local .env into the Netlify UI) prerendering /_global-error
+  # fails with "Cannot read properties of null (reading 'useContext')".
+  # Forced here so a dashboard value can't break the build.
+  command = "NODE_ENV=production npm run build"
   publish = ".next"
 
 [build.environment]
