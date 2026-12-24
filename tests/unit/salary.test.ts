@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   calculateSalary,
   currentPeriod,
+  previousPeriod,
   DEFAULT_SALARY_RULES,
   diffCalculation,
   SALARY_CALCULATION_KEYS,
@@ -157,4 +158,10 @@ test("salary: other deduction is part of total deductions and comes off net sala
   const parsed = salarySaveSchema.parse({ status: "DRAFT", dailyRate: 1500, ...noOther, calculation });
   assert.equal(parsed.otherDeduction, 0);
   assert.equal(salarySaveSchema.safeParse({ status: "DRAFT", dailyRate: 1500, ...sample, otherDeduction: -1, calculation }).success, false);
+});
+
+test("previousPeriod rolls back over the year boundary", () => {
+  assert.equal(previousPeriod("2026-12"), "2026-11");
+  assert.equal(previousPeriod("2026-10"), "2026-09");
+  assert.equal(previousPeriod("2027-01"), "2026-12");
 });

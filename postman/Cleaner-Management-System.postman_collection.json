@@ -1119,7 +1119,7 @@
           }
         },
         {
-          "name": "Clear all salaries",
+          "name": "Clear old salaries (keeps this and last month)",
           "request": {
             "method": "DELETE",
             "header": [
@@ -1128,7 +1128,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "Requires salaries.clear (not granted to any role by default). Permanently deletes EVERY salary record.",
+            "description": "Requires salaries.clear (not granted to any role by default). Permanently deletes salary records older than last month; this month and last month are kept.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"confirm\": \"DELETE ALL SALARIES\"\n}"

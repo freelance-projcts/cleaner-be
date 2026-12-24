@@ -4,6 +4,7 @@ import { requirePermission, apiErrorResponse, ApiError } from "@/lib/api-auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { PERIOD_REGEX } from "@/lib/validators";
 import { formatSalary, salarySelect } from "@/lib/salary";
+import { currentPeriod, previousPeriod } from "@/lib/salary-calc";
 
 /**
  * One branch's employees for one month, each with their salary for that
@@ -49,7 +50,11 @@ export async function GET(req: NextRequest) {
 const CLEAR_SALARIES_CONFIRMATION = "DELETE ALL SALARIES";
 
 /**
- * Permanently delete every salary record (draft and completed, every month).
+ * Permanently delete old salary records - everything before last month.
+ * The current month and last month (in Sri Lanka time) are always kept, e.g.
+ * in December, December and November stay and October and older go. Applies
+ * to draft and completed salaries alike.
+ *
  * Requires the `salaries.clear` permission, which no seeded role holds - grant
  * it in Roles & Permissions only to roles that should have it. The body must
  * be `{ "confirm": "DELETE ALL SALARIES" }`.
@@ -59,10 +64,13 @@ export async function DELETE(req: NextRequest) {
     await requirePermission(PERMISSIONS.SALARIES_CLEAR);
     const body = await req.json().catch(() => ({}));
     if (!body || typeof body !== "object" || body.confirm !== CLEAR_SALARIES_CONFIRMATION) {
-      throw new ApiError(400, `To clear every salary, send { "confirm": "${CLEAR_SALARIES_CONFIRMATION}" }`);
+      throw new ApiError(400, `To clear old salaries, send { "confirm": "${CLEAR_SALARIES_CONFIRMATION}" }`);
     }
-    const { count } = await prisma.salary.deleteMany({});
-    return NextResponse.json({ ok: true, deleted: count });
+    const current = currentPeriod();
+    const keepFrom = previousPeriod(current);
+    // "YYYY-MM" strings sort in date order, so lt compares months correctly.
+    const { count } = await prisma.salary.deleteMany({ where: { period: { lt: keepFrom } } });
+    return NextResponse.json({ ok: true, deleted: count, kept: [keepFrom, current] });
   } catch (err) {
     return apiErrorResponse(err);
   }

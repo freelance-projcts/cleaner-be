@@ -213,3 +213,9 @@ export function currentPeriod(now = new Date()): string {
   const m = parts.find((p) => p.type === "month")?.value;
   return `${y}-${m}`;
 }
+
+/** The month before a "YYYY-MM" period, e.g. "2026-01" -> "2025-12". */
+export function previousPeriod(period: string): string {
+  const [y, m] = period.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}

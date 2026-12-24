@@ -1195,10 +1195,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     delete:
       tags: [Salaries]
-      summary: Clear every salary record
+      summary: Clear old salary records (keeps this month and last month)
       description: >-
         Requires `salaries.clear` (not granted to any role by default - grant it in Roles & Permissions).
-        Permanently deletes every salary, draft and completed, for every month. The body must confirm it.
+        Permanently deletes every salary (draft and completed) older than last month, by Sri Lanka time:
+        in December, December and November are kept. The body must confirm it.
       requestBody:
         required: true
         content:
@@ -1218,6 +1219,7 @@ paths:
                 properties:
                   ok: { type: boolean }
                   deleted: { type: integer, description: Number of salary records deleted }
+                  kept: { type: array, items: { type: string }, example: ["2026-11", "2026-12"], description: The months that were kept }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
