@@ -787,7 +787,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/employees?search=&branchId=&gender=&sortBy=name&sortOrder=asc&page=1&pageSize=20",
+              "raw": "{{baseUrl}}/employees?search=&branchId=&gender=&employeeType=&sortBy=name&sortOrder=asc&page=1&pageSize=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -808,6 +808,10 @@
                   "value": ""
                 },
                 {
+                  "key": "employeeType",
+                  "value": ""
+                },
+                {
                   "key": "sortBy",
                   "value": "name"
                 },
@@ -823,6 +827,24 @@
                   "key": "pageSize",
                   "value": "20"
                 }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List employee types (dropdown)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires employees.view. The values of the EMPLOYEE_TYPES system config, for the employee form dropdown.",
+            "url": {
+              "raw": "{{baseUrl}}/employees/types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees",
+                "types"
               ]
             }
           }
@@ -848,7 +870,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"epfNo\": \"EPF-0001\",\n  \"serviceNo\": \"SN-0001\",\n  \"name\": \"Nimal Perera\",\n  \"nic\": \"851234567V\",\n  \"appointDate\": \"2024-03-15\",\n  \"address\": \"45 Lake Road, Kandy\",\n  \"mobileNumber\": \"0771234567\",\n  \"gender\": \"MALE\",\n  \"branchId\": \"{{branchId}}\"\n}"
+              "raw": "{\n  \"epfNo\": \"EPF-0001\",\n  \"serviceNo\": \"SN-0001\",\n  \"name\": \"Nimal Perera\",\n  \"nic\": \"851234567V\",\n  \"appointDate\": \"2024-03-15\",\n  \"address\": \"45 Lake Road, Kandy\",\n  \"mobileNumber\": \"0771234567\",\n  \"gender\": \"MALE\",\n  \"employeeType\": \"CLEANER\",\n  \"branchId\": \"{{branchId}}\"\n}"
             }
           },
           "event": [
@@ -919,6 +941,205 @@
               "path": [
                 "employees",
                 "{{employeeId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Salaries",
+      "item": [
+        {
+          "name": "Salary settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view. SALARY_RULES + each EMPLOYEE_TYPES basicSalary.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "settings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Branch summary for a month",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries/summary?period=2026-12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "2026-12"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Branch employees with salaries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries?period=2026-12&branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "2026-12"
+                },
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get salary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries/{{employeeId}}/2026-12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "{{employeeId}}",
+                "2026-12"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save salary (draft / completed)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Requires salaries.save. Send the inputs, the dailyRate used and the full calculation shown in the form; the server recalculates and refuses to save on any mismatch. Completed salaries can only be changed by a super admin. Fill calculation with every amount from the form (normalPay ... netSalary).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DRAFT\",\n  \"dailyRate\": 2000,\n  \"workedDays\": 24,\n  \"poyaDays\": 0,\n  \"extraPoyaDays\": 0,\n  \"sundayDays\": 0,\n  \"leaveDays\": 0,\n  \"mercantileDays\": 0,\n  \"companyHolidayDays\": 0,\n  \"deepCleaningDays\": 0,\n  \"nightShiftDays\": 0,\n  \"ot1Hours\": 0,\n  \"ot2Hours\": 0,\n  \"incentive\": 0,\n  \"allowance\": 0,\n  \"arrears\": 0,\n  \"bypart\": 0,\n  \"welfareDeduction\": 0,\n  \"advanceDeduction\": 0,\n  \"shanthaStoresDeduction\": 0,\n  \"singerDeduction\": 0,\n  \"otherDeduction\": 0,\n  \"calculation\": {}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/salaries/{{employeeId}}/2026-12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "{{employeeId}}",
+                "2026-12"
+              ]
+            }
+          }
+        },
+        {
+          "name": "All salaries (not paginated)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Requires salaries.view. Every salary with its employee; same search fields as the employee list, no pagination.",
+            "url": {
+              "raw": "{{baseUrl}}/salaries/all?search=&period=&status=&branchId=&gender=&employeeType=&sortBy=period&sortOrder=desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "period",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "branchId",
+                  "value": ""
+                },
+                {
+                  "key": "gender",
+                  "value": ""
+                },
+                {
+                  "key": "employeeType",
+                  "value": ""
+                },
+                {
+                  "key": "sortBy",
+                  "value": "period"
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clear old salaries (keeps this and last month)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Requires salaries.clear (not granted to any role by default). Permanently deletes salary records older than last month; this month and last month are kept.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": \"DELETE ALL SALARIES\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/salaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salaries"
               ]
             }
           }

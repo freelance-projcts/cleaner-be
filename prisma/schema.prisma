@@ -14,6 +14,13 @@ enum Gender {
   OTHER
 }
 
+enum SalaryStatus {
+  /// Still being worked on - anyone with salaries.save can change it.
+  DRAFT
+  /// Finalised - only a super admin can change it (or move it back to DRAFT).
+  COMPLETED
+}
+
 enum ConfigValueType {
   STRING
   NUMBER
@@ -90,6 +97,9 @@ model User {
 
   role Role @relation(fields: [roleId], references: [id])
 
+  salariesUpdated   Salary[] @relation("SalaryUpdatedBy")
+  salariesCompleted Salary[] @relation("SalaryCompletedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -111,24 +121,29 @@ model Branch {
 }
 
 model Employee {
-  id           String    @id @default(cuid())
-  epfNo        String    @unique
-  serviceNo    String    @unique
+  id           String   @id @default(cuid())
+  epfNo        String   @unique
+  serviceNo    String   @unique
   name         String
-  nic          String    @unique
-  appointDate  DateTime  @db.Date
+  nic          String   @unique
+  appointDate  DateTime @db.Date
   address      String?
   mobileNumber String?
   gender       Gender
+  /// An EMPLOYEE_TYPES system config code (e.g. "CLEANER").
+  /// Renaming the type in the config is safe; removing a code in use is refused.
+  employeeType String?
   branchId     String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  salaries Salary[]
 
   @@index([branchId])
   @@index([name])
   @@index([gender])
+  @@index([employeeType])
   @@map("employees")
 }
 
@@ -146,4 +161,68 @@ model SystemConfig {
   updatedAt   DateTime        @updatedAt
 
   @@map("system_configs")
+}
+
+/// One employee's salary for one month. The backend recalculates every amount
+/// from the inputs and refuses to save unless it matches what the client sent
+/// (see src/lib/salary.ts). dailyRate and rules are snapshots of the system
+/// configs at save time, so later config changes don't rewrite past months.
+model Salary {
+  id           String       @id @default(cuid())
+  employeeId   String
+  /// "YYYY-MM"
+  period       String
+  status       SalaryStatus @default(DRAFT)
+  /// The employee's type code (EMPLOYEE_TYPES) when saved - it picks the daily rate.
+  employeeType String
+  /// EMPLOYEE_TYPES basicSalary for employeeType when saved.
+  dailyRate    Decimal      @db.Decimal(12, 2)
+  /// SALARY_RULES when saved (multipliers and EPF/ETF rates).
+  rules        Json
+
+  // Inputs
+  workedDays             Int
+  poyaDays               Int
+  extraPoyaDays          Int
+  sundayDays             Int
+  leaveDays              Int
+  mercantileDays         Int
+  companyHolidayDays     Int
+  deepCleaningDays       Int
+  nightShiftDays         Int
+  ot1Hours               Decimal @db.Decimal(6, 1)
+  ot2Hours               Decimal @db.Decimal(6, 1)
+  incentive              Decimal @db.Decimal(12, 2)
+  allowance              Decimal @db.Decimal(12, 2)
+  arrears                Decimal @db.Decimal(12, 2)
+  bypart                 Decimal @db.Decimal(12, 2)
+  welfareDeduction       Decimal @db.Decimal(12, 2)
+  advanceDeduction       Decimal @db.Decimal(12, 2)
+  shanthaStoresDeduction Decimal @db.Decimal(12, 2)
+  singerDeduction        Decimal @db.Decimal(12, 2)
+  otherDeduction         Decimal @default(0) @db.Decimal(12, 2)
+
+  // Verified results (the full breakdown is recomputed from inputs + dailyRate + rules)
+  grossPay        Decimal @db.Decimal(14, 2)
+  epf             Decimal @db.Decimal(14, 2)
+  totalEarnings   Decimal @db.Decimal(14, 2)
+  totalDeductions Decimal @db.Decimal(14, 2)
+  netSalary       Decimal @db.Decimal(14, 2)
+  epfEmployer     Decimal @db.Decimal(14, 2)
+  etfEmployer     Decimal @db.Decimal(14, 2)
+
+  completedAt   DateTime?
+  completedById String?
+  updatedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  /// Restrict: an employee with salary history can't be deleted.
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  completedBy User?    @relation("SalaryCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  updatedBy   User?    @relation("SalaryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, period])
+  @@index([period, status])
+  @@map("salaries")
 }
