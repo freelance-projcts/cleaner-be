@@ -299,8 +299,8 @@ components:
 
     SalaryInputs:
       type: object
-      required: [workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, ot1Hours, ot2Hours, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction]
-      description: "totalDeductions = welfare + advance + Shantha Stores + Singer + other; netSalary = total earnings - totalDeductions."
+      required: [workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, ot1Hours, ot2Hours, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, singerDeduction]
+      description: "totalDeductions = welfare + advance + late + Singer + other; netSalary = total earnings - totalDeductions."
       properties:
         workedDays: { type: integer, minimum: 0, maximum: 31 }
         poyaDays: { type: integer, minimum: 0, maximum: 5 }
@@ -319,7 +319,7 @@ components:
         bypart: { type: number, minimum: 0 }
         welfareDeduction: { type: number, minimum: 0 }
         advanceDeduction: { type: number, minimum: 0 }
-        shanthaStoresDeduction: { type: number, minimum: 0 }
+        lateDeduction: { type: number, minimum: 0, default: 0, description: Late arrival deduction }
         singerDeduction: { type: number, minimum: 0 }
         otherDeduction: { type: number, minimum: 0, default: 0, description: "Any other deduction (Rs.), taken off net salary. Optional - defaults to 0." }
 

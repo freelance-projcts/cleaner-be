@@ -198,7 +198,10 @@ model Salary {
   bypart                 Decimal @db.Decimal(12, 2)
   welfareDeduction       Decimal @db.Decimal(12, 2)
   advanceDeduction       Decimal @db.Decimal(12, 2)
-  shanthaStoresDeduction Decimal @db.Decimal(12, 2)
+  /** Late arrival deduction (Rs.) - took Shantha Stores' place. */
+  lateDeduction          Decimal @default(0) @db.Decimal(12, 2)
+  /** No longer used (replaced by lateDeduction); always 0. Kept until every deployment runs without it, then drop it. */
+  shanthaStoresDeduction Decimal @default(0) @db.Decimal(12, 2)
   singerDeduction        Decimal @db.Decimal(12, 2)
   otherDeduction         Decimal @default(0) @db.Decimal(12, 2)
 

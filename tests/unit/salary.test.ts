@@ -49,8 +49,8 @@ function originalFrontendCalc(dailyRate: number, days: SalaryInput) {
     epfEmployer: round2(dayPay * 0.12),
     etfEmployer: round2(dayPay * 0.03),
     totalBeforeDeductions: round2(afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + days.incentive + days.allowance + days.arrears + days.bypart),
-    totalDeductions: round2(days.welfareDeduction + days.advanceDeduction + days.shanthaStoresDeduction + days.singerDeduction),
-    netSalary: round2(afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + days.incentive + days.allowance + days.arrears + days.bypart - days.welfareDeduction - days.advanceDeduction - days.shanthaStoresDeduction - days.singerDeduction),
+    totalDeductions: round2(days.welfareDeduction + days.advanceDeduction + days.lateDeduction + days.singerDeduction),
+    netSalary: round2(afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + days.incentive + days.allowance + days.arrears + days.bypart - days.welfareDeduction - days.advanceDeduction - days.lateDeduction - days.singerDeduction),
   };
 }
 
@@ -58,7 +58,7 @@ const sample: SalaryInput = {
   workedDays: 24, poyaDays: 1, extraPoyaDays: 1, sundayDays: 2, leaveDays: 1, mercantileDays: 1,
   companyHolidayDays: 0, deepCleaningDays: 2, nightShiftDays: 4, ot1Hours: 12.5, ot2Hours: 4,
   incentive: 2500, allowance: 1000, arrears: 0, bypart: 1200,
-  welfareDeduction: 200, advanceDeduction: 5000, shanthaStoresDeduction: 0, singerDeduction: 0, otherDeduction: 0,
+  welfareDeduction: 200, advanceDeduction: 5000, lateDeduction: 0, singerDeduction: 0, otherDeduction: 0,
 };
 
 test("salary: default rules reproduce the frontend's original formula exactly", () => {
@@ -73,7 +73,7 @@ test("salary: default rules reproduce the frontend's original formula exactly", 
       ot1Hours: rand(3001) / 10, ot2Hours: rand(3001) / 10,
       incentive: rand(1000000) / 100, allowance: rand(1000000) / 100, arrears: rand(1000000) / 100, bypart: rand(1000000) / 100,
       welfareDeduction: rand(100000) / 100, advanceDeduction: rand(100000) / 100,
-      shanthaStoresDeduction: rand(100000) / 100, singerDeduction: rand(100000) / 100,
+      lateDeduction: rand(100000) / 100, singerDeduction: rand(100000) / 100,
       otherDeduction: 0, // not in the original formula
     };
     assert.deepEqual(calculateSalary(rate, DEFAULT_SALARY_RULES, d), originalFrontendCalc(rate, d), `rate ${rate}`);

@@ -66,7 +66,7 @@ export const salarySelect = {
   bypart: true,
   welfareDeduction: true,
   advanceDeduction: true,
-  shanthaStoresDeduction: true,
+  lateDeduction: true,
   singerDeduction: true,
   otherDeduction: true,
   grossPay: true,

@@ -97,7 +97,8 @@ export const SALARY_AMOUNT_FIELDS = [
   "bypart",
   "welfareDeduction",
   "advanceDeduction",
-  "shanthaStoresDeduction",
+  /** Late arrival deduction (Rs.). */
+  "lateDeduction",
   "singerDeduction",
   /** Any other deduction (Rs.) - taken off net salary like the others. */
   "otherDeduction",
@@ -114,7 +115,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Gross   = basic x worked days + poya, extra poya, Sunday, mercantile, company holiday and night shift pay
  * EPF     = epfEmployeeRate x gross
  * Earnings = gross - EPF + leave pay + deep cleaning pay + OT1 + OT2 + incentive + allowance + arrears + bypart
- * Net     = earnings - (welfare + advance + Shantha Stores + Singer deductions)
+ * Net     = earnings - (welfare + advance + late + Singer + other deductions)
  * Employer EPF/ETF are informational only (not added to salary).
  */
 export function calculateSalary(dailyRate: number, r: SalaryRules, d: SalaryInput) {
@@ -148,11 +149,11 @@ export function calculateSalary(dailyRate: number, r: SalaryRules, d: SalaryInpu
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart
   );
   const totalDeductions = round2(
-    d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction + d.otherDeduction
+    d.welfareDeduction + d.advanceDeduction + d.lateDeduction + d.singerDeduction + d.otherDeduction
   );
   const netSalary = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart -
-      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction - d.otherDeduction
+      d.welfareDeduction - d.advanceDeduction - d.lateDeduction - d.singerDeduction - d.otherDeduction
   );
   return {
     normalPay,

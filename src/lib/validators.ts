@@ -334,7 +334,7 @@ export const salarySaveSchema = z.object({
   dailyRate: z.number({ error: "dailyRate must be a number" }).positive("dailyRate must be greater than 0"),
   workedDays: days("Worked days", 31),
   poyaDays: days("Worked poya days", 5),
-  extraPoyaDays: days("Extra poya days", 5),
+  extraPoyaDays: days("Poya day allowance", 5),
   sundayDays: days("Worked Sundays", 5),
   leaveDays: days("Worked leave days", 31),
   mercantileDays: days("Worked mercantile holidays", 10),
@@ -346,10 +346,11 @@ export const salarySaveSchema = z.object({
   incentive: amount("Incentive"),
   allowance: amount("Allowance"),
   arrears: amount("Arrears"),
-  bypart: amount("Bypart"),
+  bypart: amount("Boi pass"),
   welfareDeduction: amount("Welfare deduction"),
   advanceDeduction: amount("Advance deduction"),
-  shanthaStoresDeduction: amount("Shantha Stores deduction"),
+  /** Optional so clients that don't send it yet keep working (0 = no late deduction). */
+  lateDeduction: amount("Late deduction").optional().default(0),
   singerDeduction: amount("Singer deduction"),
   /** Optional so clients that don't send it yet keep working (0 = no other deduction). */
   otherDeduction: amount("Other deduction").optional().default(0),
