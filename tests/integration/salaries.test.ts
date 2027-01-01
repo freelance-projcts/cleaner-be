@@ -13,7 +13,7 @@ const inputs: SalaryInput = {
   workedDays: 24, poyaDays: 1, extraPoyaDays: 0, sundayDays: 2, leaveDays: 1, mercantileDays: 1,
   companyHolidayDays: 0, deepCleaningDays: 1, nightShiftDays: 2, ot1Hours: 10.5, ot2Hours: 4,
   incentive: 2500, allowance: 1000, arrears: 0, bypart: 0,
-  welfareDeduction: 200, advanceDeduction: 1000, shanthaStoresDeduction: 0, singerDeduction: 0, otherDeduction: 350.5,
+  welfareDeduction: 200, advanceDeduction: 1000, lateDeduction: 150, singerDeduction: 0, otherDeduction: 350.5,
 };
 
 test("salary save: validated, recalculated, draft -> completed, completed is super-admin only", async () => {
